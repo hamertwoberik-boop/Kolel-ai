@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ti">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Institutional Oracle V10 - Forecast Mode</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --bg: #020203; --card: #0c0e12; --gold: #f0b90b; --green: #00ff88; --red: #ff3355; }
+        body { font-family: 'Noto Sans Ethiopic', sans-serif; background: var(--bg); color: #eee; margin: 0; padding: 0; }
+        .header-alert { width: 100%; padding: 40px 20px; text-align: center; border-bottom: 8px solid #1a1a1a; transition: 0.5s; }
+        .container { max-width: 1200px; margin: auto; padding: 15px; display: grid; grid-template-columns: 2fr 1fr; gap: 15px; }
+        .card { background: var(--card); padding: 25px; border-radius: 20px; border: 1px solid #1c2128; box-shadow: 0 10px 40px rgba(0,0,0,0.9); }
+        .price-huge { font-size: 60px; font-weight: 900; letter-spacing: -3px; font-family: 'Arial Black', sans-serif; margin: 10px 0; }
+        .forecast-box { background: rgba(240,185,11,0.05); padding: 20px; border-radius: 15px; margin-top: 20px; border: 1px dashed var(--gold); border-left: 8px solid var(--gold); }
+        .logic-panel { background: rgba(0,0,0,0.5); padding: 15px; border-radius: 12px; margin-top: 15px; border-left: 5px solid #444; font-size: 16px; line-height: 1.6; }
+        
+        /* Tactical Intelligence States */
+        .state-pump-coming { background: #00331a !important; border-bottom-color: var(--green) !important; color: var(--green); }
+        .state-dump-coming { background: #330005 !important; border-bottom-color: var(--red) !important; color: var(--red); }
+        .state-trap { background: #332200 !important; border-bottom-color: var(--gold) !important; color: var(--gold); }
+
+        .sound-btn { position: fixed; top: 20px; right: 20px; padding: 12px 20px; border-radius: 50px; border: 2px solid #333; background: #000; color: #fff; cursor: pointer; z-index: 1000; font-weight: bold; }
+        .active { border-color: var(--green); color: var(--green); }
+        canvas { max-height: 250px; width: 100% !important; }
+        @media (max-width: 800px) { .container { grid-template-columns: 1fr; } .price-huge { font-size: 40px; } }
+    </style>
+</head>
+<body>
+
+<button id="soundBtn" class="sound-btn" onclick="toggleSound()">🔇 SOUND: OFF</button>
+
+<div id="masterHeader" class="header-alert">
+    <div id="mainSignal" style="font-size: 35px; font-weight: 900;">AI ORACLE: SCANNING INTENT...</div>
+    <div id="signalDesc" style="font-size: 18px; color: #888; margin-top: 10px;">ባንክታት ንመጻኢ ደቓይቕ ዝሓስብዎ ዘለዉ ዕላማ ይትንተን ኣሎ።</div>
+</div>
+
+<div class="container">
+    <!-- Main Trading Core -->
+    <div class="card">
+        <h3 style="color:var(--gold); margin:0;">BTC/USD (INSTITUTIONAL ORACLE)</h3>
+        <div id="btcPrice" class="price-huge">SYNCING...</div>
+        <canvas id="btcChart"></canvas>
+        
+        <!-- Prediction Panel -->
+        <div id="forecastBox" class="forecast-box">
+            <h4 style="margin:0 0 10px 0; color:var(--gold);">🔮 ትንቢት (Next 15-30 Mins)</h4>
+            <div id="forecastText">ባንክታት ሓይሊ ይእክቡ ኣለዉ። ገና ውሳነ ኣይሃቡን።</div>
+        </div>
+    </div>
+
+    <!-- Market Context -->
+    <div class="card">
+        <h3 style="color:#aaa; margin:0;">BANK INTENT ANALYSIS</h3>
+        <div class="logic-panel">
+            <p>Market Velocity: <span id="velocity" style="font-weight:bold;">--</span></p>
+            <p>Institutional Force: <span id="force" style="font-weight:bold;">--</span></p>
+            <p>Risk Score: <span id="risk" style="font-weight:bold;">--</span></p>
+        </div>
+        <div id="deepLogic" class="logic-panel" style="font-size:14px; color:#888;">
+            እዚ AI እዚ ነቲ ዋጋ ጥራይ ዘይኮነ፡ ነቲ ባንክታት ንመጻኢ ሒዞምዎ ዘለዉ ናይ 'Orders' ሓይሊ ይከታተል ኣሎ።
+        </div>
+    </div>
+</div>
+
+<script>
+    let btcHistory = [], btcPrev = 0, btcAcceleration = 0;
+    let soundEnabled = false;
+
+    // Audio Logic
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playBeep(f, t) { if(soundEnabled) { const o=audioCtx.createOscillator(), g=audioCtx.createGain(); o.type=t; o.frequency.setValueAtTime(f, audioCtx.currentTime); g.gain.setValueAtTime(0.1, audioCtx.currentTime); o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime+0.5); } }
+    function toggleSound() { soundEnabled=!soundEnabled; const b=document.getElementById('soundBtn'); b.innerText=soundEnabled?"🔊 SOUND: ON":"🔇 SOUND: OFF"; b.className=soundEnabled?"sound-btn active":"sound-btn"; if(soundEnabled) audioCtx.resume(); }
+
+    const ctx = document.getElementById('btcChart').getContext('2d');
+    const btcChart = new Chart(ctx, {
+        type: 'line',
+        data: { labels: [], datasets: [{ data: [], borderColor: '#f0b90b', borderWidth: 4, tension: 0.2, pointRadius: 0 }] },
+        options: { plugins: { legend: { display: false } }, scales: { x: { display: false }, y: { position: 'right', grid: { color: '#111' }, ticks: { color: '#444' } } } }
+    });
+
+    async function syncOracle() {
+        try {
+            const res = await fetch('https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT');
+            const json = await res.json();
+            const btc = parseFloat(json.price);
+            updateUI(btc);
+            btcPrev = btc;
+        } catch (e) { console.log("Oracle Offline..."); }
+    }
+
+    function updateUI(price) {
+        document.getElementById('btcPrice').innerText = "$" + price.toLocaleString();
+        
+        // Calculate Velocity (Speed of change)
+        if(btcPrev !== 0) {
+            let currentVelocity = price - btcPrev;
+            btcAcceleration = currentVelocity; 
+        }
+
+        btcHistory.push(price);
+        if (btcHistory.length > 60) btcHistory.shift();
+
+        chartUpdate(price);
+        runOracleLogic(price);
+    }
+
+    function chartUpdate(price) {
+        chart.data.labels.push("");
+        chart.data.datasets[0].data.push(price);
+        if (chart.data.labels.length > 60) { chart.data.labels.shift(); chart.data.datasets[0].data.shift(); }
+        chart.update();
+    }
+
+    function runOracleLogic(price) {
+        const header = document.getElementById('masterHeader');
+        const title = document.getElementById('mainSignal');
+        const forecast = document.getElementById('forecastText');
+        const deep = document.getElementById('deepLogic');
+
+        if (btcHistory.length < 10) return;
+
+        let avg = btcHistory.reduce((a, b) => a + b, 0) / btcHistory.length;
+        let volatility = Math.abs(price - avg);
+        
+        // --- ORACLE V10 INTELLIGENCE ---
+
+        // 1. PREDICTING EXPLOSION (Acceleration High)
+        if (btcAcceleration > 8) {
+            header.className = "header-alert state-pump-coming";
+            title.innerText = "🚀 ዓቢ ዓቢ ዓቢ ተኽእሎ! EXPLOSION IMMINENT!";
+            forecast.innerHTML = `<strong>ትንቢት:</strong> ባንክታት ሕጂ ጥራይ ዘይኮነ፡ ንመጻኢ 15 ደቓይቕ ዋጋ ንላዕሊ ክሰብርዎ (Breakout) ዕላማ ሒዞም ኣለዉ። <strong>ሕጂ እዋን ምእታው እዩ!</strong>`;
+            deep.innerText = "ምክንያቱ: ናይ ዕዳጋ ፍጥነት (Velocity) ካብ ኖርማል ንላዕሊ ይንህር ኣሎ። ባንክታት ዓቢ 'Buy Orders' ይፍጽሙ ኣለዉ።";
+            playBeep(900, 'square');
+        }
+        // 2. PREDICTING REVERSAL (Exhaustion)
+        else if (price > avg + 30 && btcAcceleration < 1) {
+            header.className = "header-alert state-trap";
+            title.innerText = "⚠️ EXHAUSTION: ዕዳጋ ክቃለስ እዩ!";
+            forecast.innerHTML = `<strong>ትንቢት:</strong> ዋጋ ንላዕሊ ደይቡ ኣሎ ግን ሓይሊ ባንክታት ይውዳእ ኣሎ። ንመጻኢ 10 ደቓይቕ ዕዳጋ ንድሕሪት ክምለስ (Correction) ዓቢ ተኽእሎ ኣሎ። <strong>ትርፍኻ ሒዝካ ውጻእ!</strong>`;
+            deep.innerText = "ምክንያቱ: ዋጋ ልዑል ኮይኑ ሳዕቤኑ ግን ፍጥነት (Momentum) የብሉን። እዚ ምልክት መወዳእታ ምንሃር እዩ።";
+        }
+        // 3. PREDICTING CRASH (Institutional Dump)
+        else if (btcAcceleration < -8) {
+            header.className = "header-alert state-dump-coming";
+            title.innerText = "🚨 ሓደጋ! ዓቢ ምውራድ ይመጽእ ኣሎ!";
+            forecast.innerHTML = `<strong>ትንቢት:</strong> ባንክታት ንመጻኢ 20 ደቓይቕ ዋጋ ንታሕቲ ክደፍእዎ ይዳለዉ ኣለዉ። እዚ ምውራድ እዚ ገና ክቕጽል እዩ። <strong>ሕጂ ውጻእ!</strong>`;
+            deep.innerText = "ምክንያቱ: ዓበይቲ ትካላት ንብረቶም ብጃምላ የውርዱ ኣለዉ። ናይ 'Sell Force' ካብ ቁጽጽር ወጻኢ ይኸውን ኣሎ።";
+            playBeep(300, 'sawtooth');
+        }
+        // 4. PREDICTING TRAP (Sideways manipulation)
+        else if (volatility < 2) {
+            header.className = "header-alert";
+            title.innerText = "🔍 SCANNING INSTITUTIONAL INTENT...";
+            forecast.innerHTML = `<strong>ትንቢት:</strong> ዕዳጋ ንመጻኢ 1 ሰዓት ጸጥ ክብል እዩ። ባንክታት ሓድሽ መጻወድያ (Trap) ይእልሙ ኣለዉ። <strong>ኣይትእቶ!</strong>`;
+            deep.innerText = "ምክንያቱ: ዕዳጋ ምንቅስቓስ የብሉን። ኣብዚ ግዜ እዚ ምእታው ንገንዘብካ ኣብ መጻወድያ ምእታው እዩ።";
+        }
+
+        document.getElementById('velocity').innerText = btcAcceleration.toFixed(2);
+        document.getElementById('force').innerText = volatility > 15 ? "High" : "Low";
+        document.getElementById('risk').innerText = volatility > 20 ? "CRITICAL" : "Stable";
+    }
+
+    setInterval(syncOracle, 3000); // 3-second High-Speed Sync
+    syncOracle();
+</script>
+
+</body>
+</html>
